@@ -10711,6 +10711,8 @@ function auForm(){
 const _tgParams=new URLSearchParams(location.search);
 let tgGoogleFlow=_tgParams.get('tg_google_auth')==='1';
 let tgCodeTimer=null;
+let tgGoogleAuthenticating=false;
+let tgRedirectPromise=null;
 function isTgMiniApp(){
  const tg=window.Telegram&&window.Telegram.WebApp;
  if(tg&&typeof tg.ready==='function')try{tg.ready()}catch(e){}
@@ -10875,7 +10877,7 @@ function tgGoogleSuccessScreen(u){
   tgCodeTimer=setInterval(tick,1000);
  }
  const nc=aq('#tgNewCode');
- if(nc)nc.onclick=()=>busy(nc,()=>googleSubmit(true));
+ if(nc)nc.onclick=()=>busy(nc,()=>googleSubmit(true,(u&&u.email)||''));
  const sw=aq('#auSwitchGoogle');
  if(sw)sw.onclick=()=>busy(sw,async()=>{stopTgHandoff();try{sessionStorage.removeItem('tg_google_code_info')}catch(e){}await FB.auth.signOut()});
  const cb=aq('#auContWeb');
@@ -10887,7 +10889,7 @@ function tgGoogleSuccessScreen(u){
   enter(u).catch(e=>{console.error(e);auForm();auMsg(errText(e))});
  };
 }
-async function googleSubmit(forceDirect){
+async function googleSubmit(forceDirect,hintEmail){
  if(location.protocol==='file:'){
   return auMsg('Google orqali kirish kompyuterdagi oddiy fayl (file://) sifatida ishlamaydi. Saytni serverga (https:// yoki localhost) joylab oching.');
  }
@@ -10897,25 +10899,31 @@ async function googleSubmit(forceDirect){
   return;
  }
  const provider=new firebase.auth.GoogleAuthProvider();
- provider.setCustomParameters({prompt:'select_account'});
+ if(hintEmail)provider.setCustomParameters({login_hint:hintEmail});
+ else provider.setCustomParameters({prompt:'select_account'});
+ tgGoogleAuthenticating=true;
  let res;
  try{
-  res=await FB.auth.signInWithPopup(provider);
- }catch(err){
-  const code=err&&err.code;
-  if(code==='auth/popup-blocked'||code==='auth/operation-not-supported-in-this-environment'){
-   await FB.auth.signInWithRedirect(provider);
-   return;
+  try{
+   res=await FB.auth.signInWithPopup(provider);
+  }catch(err){
+   const code=err&&err.code;
+   if(code==='auth/popup-blocked'||code==='auth/operation-not-supported-in-this-environment'){
+    await FB.auth.signInWithRedirect(provider);
+    return;
+   }
+   throw err;
   }
-  throw err;
- }
- if(res&&res.user&&res.user.email&&!isGmail(res.user.email)){
-  await FB.auth.signOut();
-  return auMsg('Faqat Gmail manzili qabul qilinadi (ism@gmail.com).');
- }
- await saveTgGoogleCred(res);
- if(tgGoogleFlow&&!isTgMiniApp()&&res&&res.user){
-  tgGoogleSuccessScreen(res.user);
+  if(res&&res.user&&res.user.email&&!isGmail(res.user.email)){
+   await FB.auth.signOut();
+   return auMsg('Faqat Gmail manzili qabul qilinadi (ism@gmail.com).');
+  }
+  await saveTgGoogleCred(res);
+  if(tgGoogleFlow&&!isTgMiniApp()&&res&&res.user){
+   tgGoogleSuccessScreen(res.user);
+  }
+ }finally{
+  tgGoogleAuthenticating=false;
  }
 }
 async function mailSubmit(){
@@ -10999,14 +11007,14 @@ function auStart(){
  try{if(typeof firebase.analytics==="function")firebase.analytics();}catch(e){}
  FB={auth:firebase.auth(),db:firebase.database(),registering:false};
  FB.auth.languageCode='uz';
- FB.auth.getRedirectResult().then(async res=>{
+ tgRedirectPromise=FB.auth.getRedirectResult().then(async res=>{
   if(res&&res.user){
    if(res.user.email&&!isGmail(res.user.email)){await FB.auth.signOut();auMsg('Faqat Gmail manzili qabul qilinadi (ism@gmail.com).');return}
    await saveTgGoogleCred(res);
    if(tgGoogleFlow&&!isTgMiniApp())tgGoogleSuccessScreen(res.user);
   }
  }).catch(e=>{console.error(e);auMsg(errText(e))});
- FB.auth.onAuthStateChanged(u=>{
+ FB.auth.onAuthStateChanged(async u=>{
   resolved=true;clearTimeout(authWait);
   if(!u){
    const was=ME;ME=null;if(was){closeAllModals();if(typeof spStop==='function')spStop();endSession();if(typeof renderMoreScreen==='function')renderMoreScreen();go('home')}
@@ -11019,7 +11027,11 @@ function auStart(){
   const isGoogleUser=u.providerData&&u.providerData.some(p=>p&&p.providerId==='google.com');
   if(!u.emailVerified&&!isGoogleUser)return verifyScreen(u,false);
   stopTgHandoff();
-  if(tgGoogleFlow&&!isTgMiniApp())return tgGoogleSuccessScreen(u);
+  if(tgGoogleFlow&&!isTgMiniApp()){
+   if(tgGoogleAuthenticating)return;
+   if(tgRedirectPromise)try{await tgRedirectPromise}catch(e){}
+   return tgGoogleSuccessScreen(u);
+  }
   enter(u).catch(e=>{console.error(e);auForm();auMsg(errText(e))});
  });
 }
@@ -14932,13 +14944,13 @@ window.openSprechenClub = function() { if (typeof go === 'function') go('spreche
         if (!("speechSynthesis" in window)) return null;
         const voices = window.speechSynthesis.getVoices() || [];
         const localDe =
-          voices.find(v => /^en[-_]US$/i.test(v.lang || "") && v.localService) ||
+          voices.find(v => /^en[-_]GB$/i.test(v.lang || "") && v.localService) ||
           voices.find(v => /^en([-_]|$)/i.test(v.lang || "") && v.localService) ||
           null;
         hasLocalDeVoice = Boolean(localDe);
         cachedDeVoice =
           localDe ||
-          voices.find(v => /^en[-_]US$/i.test(v.lang || "")) ||
+          voices.find(v => /^en[-_]GB$/i.test(v.lang || "")) ||
           voices.find(v => /^en([-_]|$)/i.test(v.lang || "")) ||
           null;
         return cachedDeVoice;
@@ -14965,7 +14977,7 @@ window.openSprechenClub = function() { if (typeof go === 'function') go('spreche
         synth.resume();
         if (!synth.speaking && !synth.pending) {
           const u = new SpeechSynthesisUtterance(" ");
-          u.lang = "en-US";
+          u.lang = "en-GB";
           u.volume = 0;
           u.rate = 2;
           if (cachedDeVoice) u.voice = cachedDeVoice;
@@ -15263,7 +15275,7 @@ window.openSprechenClub = function() { if (typeof go === 'function') go('spreche
         if (!cachedDeVoice) resolveEnglishVoice();
         try { synth.resume(); } catch (e) {}
         const utter = new SpeechSynthesisUtterance(cleanText);
-        utter.lang = "en-US";
+        utter.lang = "en-GB";
         utter.rate = Math.max(0.65, Math.min(1.6, Number(rate) || 1.12));
         utter.pitch = 1.0;
         utter.volume = 1;
@@ -15974,9 +15986,13 @@ window.openSprechenClub = function() { if (typeof go === 'function') go('spreche
         <svg viewBox="0 0 36 36" class="w-9 h-9 rounded-full border border-[#2A2A31] shrink-0">
           <clipPath id="flagClip"><circle cx="18" cy="18" r="18"/></clipPath>
           <g clip-path="url(#flagClip)">
-            <rect x="0" y="0" width="36" height="36" fill="#FFFFFF"/>
-            <rect x="14.5" y="0" width="7" height="36" fill="#CE1124"/>
-            <rect x="0" y="14.5" width="36" height="7" fill="#CE1124"/>
+            <rect x="0" y="0" width="36" height="36" fill="#012169"/>
+            <path d="M0,0 L36,36 M36,0 L0,36" stroke="#FFFFFF" stroke-width="6"/>
+            <path d="M0,0 L36,36 M36,0 L0,36" stroke="#C8102E" stroke-width="2.5"/>
+            <rect x="13" y="0" width="10" height="36" fill="#FFFFFF"/>
+            <rect x="0" y="13" width="36" height="10" fill="#FFFFFF"/>
+            <rect x="15" y="0" width="6" height="36" fill="#C8102E"/>
+            <rect x="0" y="15" width="36" height="6" fill="#C8102E"/>
           </g>
         </svg>
       `,
