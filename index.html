@@ -20950,7 +20950,7 @@ function akToExWord(w){
 }
 function mergeEnglishXWords(){
   try {
-    const db = window.DB;
+    const db = (typeof DB !== 'undefined' ? DB : null);
     if (!db || !Array.isArray(db.words)) return 0;
     const seen = new Set();
     getAllWords().forEach(w => {
@@ -20991,13 +20991,30 @@ function mergeEnglishXWords(){
     return 0;
   }
 }
+function updateExternalBadges(all){
+  try {
+    const list = Array.isArray(all) ? all : getAllWords();
+    const total = list.length;
+    const learned = list.filter(w => (Number(w && w.st) || 0) >= 1).length;
+    document.querySelectorAll('.wdtabs [data-wtab="mine"] i, .ak-sec-tabs [data-ak-tab="mine"] i, .b1tiles [data-sp="words"] i').forEach(el => {
+      el.textContent = String(total);
+    });
+    document.querySelectorAll('.pillstat').forEach(el => {
+      if (el.textContent && el.textContent.includes('Jami')) {
+        el.textContent = learned + ' so‘z yodlandi · Jami ' + total + ' ta';
+      }
+    });
+  } catch(e){}
+}
 function syncBackToEnglishX(){
   try {
-    const db = window.DB;
-    if (!db) return;
     const all = getAllWords();
-    db.words = all.map(akToExWord);
-    if (typeof window.saveDB === 'function') window.saveDB();
+    const db = (typeof DB !== 'undefined' ? DB : null);
+    if (db) {
+      db.words = all.map(akToExWord);
+      if (typeof saveDB === 'function') saveDB();
+    }
+    updateExternalBadges(all);
   } catch(e){}
 }
 
@@ -21344,6 +21361,7 @@ function initFirebase(){
         if(JSON.stringify(arr)!==JSON.stringify(SHARED_WORDS)){
           SHARED_WORDS=arr;
           lsSet(K_SHARED,SHARED_WORDS);
+          try{syncBackToEnglishX();}catch(_){}
           if((isOverlayOpen() && $('#ak-s-vocab').classList.contains('active')))wpRepaint();
           else if(($('#s-home')&&$('#s-home').classList.contains('active'))&&!HOME_SYNC_PENDING)renderHome();
           else if(($('#s-grammar')&&$('#s-grammar').classList.contains('active'))&&!HOME_SYNC_PENDING)renderGrammar();
@@ -21393,7 +21411,7 @@ async function syncUserPersonalFromCloud(uidVal){
     const snap=await FB.db.ref('en_vocab/users/'+uidVal).once('value');
     const val=snap.val();
     if(val){
-      if(Array.isArray(val.personal)){PERSONAL_WORDS=val.personal;lsSet(K_PERSONAL,PERSONAL_WORDS)}
+      if(Array.isArray(val.personal)){PERSONAL_WORDS=val.personal;lsSet(K_PERSONAL,PERSONAL_WORDS);try{mergeEnglishXWords();syncBackToEnglishX();}catch(_){}}
       if(Array.isArray(val.hidden)){HIDDEN_IDS=val.hidden;lsSet(K_HIDDEN,HIDDEN_IDS)}
       if(val.progress&&typeof val.progress==='object'){PROG=Object.assign({},PROG,val.progress);lsSet(K_PROG,PROG)}
       if(val.boltSeen&&typeof val.boltSeen==='object'&&!Array.isArray(val.boltSeen)){
@@ -22972,7 +22990,7 @@ function showScreen(id){
     ov.classList.add('ak-hidden');
     try { syncBackToEnglishX(); } catch(e){}
     try {
-      if (window.SP) { window.SP.view = 'hub'; }
+      if (typeof SP !== 'undefined') { SP.view = 'hub'; }
       if (typeof window.render === 'function') window.render();
     } catch(e){}
     return;
@@ -23393,9 +23411,9 @@ document.addEventListener('click', e => {
   if (ov) ov.classList.add('ak-hidden');
   try { syncBackToEnglishX(); } catch(_){}
   try {
-    if (window.SP) {
-      window.SP.view = 'words';
-      window.SP.wordsTab = tab;
+    if (typeof SP !== 'undefined') {
+      SP.view = 'words';
+      SP.wordsTab = tab;
       if (typeof window.render === 'function') window.render();
     }
   } catch(_){}
@@ -23431,10 +23449,16 @@ window.AK_VOCAB = {
   }
 };
 
-// Initial silent merge + Firebase sync
+// Initial silent merge + Firebase sync right when the app opens
 try { mergeEnglishXWords(); } catch(e){}
 try { syncBackToEnglishX(); } catch(e){}
 try { initFirebase(); } catch(e){}
+try {
+  window.addEventListener('DOMContentLoaded', () => { try { mergeEnglishXWords(); syncBackToEnglishX(); } catch(e){} });
+  window.addEventListener('load', () => { try { mergeEnglishXWords(); syncBackToEnglishX(); } catch(e){} });
+  setTimeout(() => { try { syncBackToEnglishX(); } catch(e){} }, 400);
+  setTimeout(() => { try { syncBackToEnglishX(); } catch(e){} }, 1200);
+} catch(e){}
 
 })();
 </script>
@@ -23446,7 +23470,7 @@ try { initFirebase(); } catch(e){}
     if (btn && window.AK_VOCAB) {
       e.preventDefault();
       e.stopPropagation();
-      if (window.SP) { window.SP.view = 'words'; window.SP.wordsTab = 'mine'; }
+      if (typeof SP !== 'undefined') { SP.view = 'words'; SP.wordsTab = 'mine'; }
       window.AK_VOCAB.open();
       return;
     }
@@ -23454,7 +23478,7 @@ try { initFirebase(); } catch(e){}
     if (wbtn && window.AK_VOCAB) {
       e.preventDefault();
       e.stopPropagation();
-      if (window.SP) { window.SP.view = 'words'; window.SP.wordsTab = 'mine'; }
+      if (typeof SP !== 'undefined') { SP.view = 'words'; SP.wordsTab = 'mine'; }
       window.AK_VOCAB.open();
       return;
     }
@@ -23462,7 +23486,7 @@ try { initFirebase(); } catch(e){}
   // Also handle top dropdown select[value="words"]
   document.addEventListener('change', function(e){
     if (e.target && e.target.tagName === 'SELECT' && e.target.value === 'words' && window.AK_VOCAB) {
-      if (window.SP) { window.SP.view = 'words'; window.SP.wordsTab = 'mine'; }
+      if (typeof SP !== 'undefined') { SP.view = 'words'; SP.wordsTab = 'mine'; }
       setTimeout(function(){ window.AK_VOCAB.open(); }, 20);
     }
   }, true);
