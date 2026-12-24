@@ -6040,7 +6040,7 @@ body[data-theme="light"] .kr-tile.c-essential{
 }
 #ak-toast.show{opacity:1;transform:translate(-50%,0)}
 #ak-app-overlay .ak-sec-tabs{
-  display:grid;grid-template-columns:1.18fr 1.05fr .9fr;gap:5px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:5px;
   max-width:860px;width:100%;margin:0 auto 14px;padding:5px;
   border-radius:18px;
   background:rgba(255,255,255,.09);
@@ -6049,12 +6049,15 @@ body[data-theme="light"] .kr-tile.c-essential{
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
 }
 #ak-app-overlay .ak-sec-tab{
-  position:relative;display:flex;align-items:center;justify-content:center;gap:5px;
-  padding:10px 6px;border-radius:13px;
+  position:relative;display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:11px 8px;border-radius:13px;
   font-size:12.5px;font-weight:800;letter-spacing:-.01em;
-  color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:rgba(255,255,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:transform .24s var(--spring),background .22s var(--ease),color .22s var(--ease),box-shadow .22s var(--ease);
 }
+#ak-app-overlay .ak-sec-tab svg{width:20px;height:20px;flex-shrink:0;display:block}
+.wdtabs .wdtab svg{width:18px;height:18px;flex-shrink:0;display:inline-block;vertical-align:middle}
+.wdtabs .wdtab{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important}
 #ak-app-overlay .ak-sec-tab:active{transform:scale(.96)}
 #ak-app-overlay .ak-sec-tab i{
   font-style:normal;font-size:10.5px;font-weight:800;
@@ -7834,7 +7837,7 @@ function renderSpeak(){
   const esAllB6=(typeof esGetUnlockedWordItems==='function')?esGetUnlockedWordItems(null,6):[];
   const esUnits=(typeof esGetStrictUnlockedUnits==='function')?esGetStrictUnlockedUnits(esBk):[];
   const esAll=esBk===6?esAllB6:(esBk===5?esAllB5:(esBk===4?esAllB4:(esBk===3?esAllB3:(esBk===2?esAllB2:esAllB1))));
-  const tabsHtml=`<div class="wdtabs" role="tablist"><button type="button" class="wdtab ${!isDl&&!isEs?'on':''}" data-sp="wtab" data-wtab="mine">Mening lug'atim<i>${ws.length}</i></button><button type="button" class="wdtab ${isDl?'on':''}" data-sp="wtab" data-wtab="darslik">Darslik lug'ati<i>${dlAll.length}</i></button><button type="button" class="wdtab ${isEs?'on':''}" data-sp="wtab" data-wtab="essential">Essential<i>${esAllB1.length+esAllB2.length+esAllB3.length+esAllB4.length+esAllB5.length+esAllB6.length}</i></button></div>`;
+  const tabsHtml=`<div class="wdtabs" role="tablist"><button type="button" class="wdtab ${!isDl&&!isEs?'on':''}" data-sp="wtab" data-wtab="mine" aria-label="Mening lug'atim" title="Mening lug'atim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><i>${ws.length}</i></button><button type="button" class="wdtab ${isDl?'on':''}" data-sp="wtab" data-wtab="darslik" aria-label="Darslik lug'ati" title="Darslik lug'ati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><i>${dlAll.length}</i></button><button type="button" class="wdtab ${isEs?'on':''}" data-sp="wtab" data-wtab="essential" aria-label="Essential" title="Essential"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><i>${esAllB1.length+esAllB2.length+esAllB3.length+esAllB4.length+esAllB5.length+esAllB6.length}</i></button></div>`;
   const boltN=syncBoltDay();
   if(isEs){
    const esBkData=esReadBookData(esBk);
@@ -21309,15 +21312,16 @@ function initFirebase(){
   const finishHomeSync=()=>{
     if(!HOME_SYNC_PENDING)return;
     HOME_SYNC_PENDING=false;
-    if($('#s-home').classList.contains('active'))renderHome();
-    if($('#s-grammar').classList.contains('active'))renderGrammar();
+    if(($('#s-home')&&$('#s-home').classList.contains('active')))renderHome();
+    if(($('#s-grammar')&&$('#s-grammar').classList.contains('active')))renderGrammar();
   };
   const checkSyncDone=()=>{if(_authDone&&_sharedDone)finishHomeSync()};
   setTimeout(finishHomeSync,1500);
   if(!window.firebase||!firebase.auth||!firebase.database||!FIREBASE_CONFIG.apiKey)return;
   try{
-    if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
-    FB={auth:firebase.auth(),db:firebase.database()};
+    const _akApp = (firebase.apps && firebase.apps.find(a => a && a.name === 'akVocab'))
+      || firebase.initializeApp(FIREBASE_CONFIG, 'akVocab');
+    FB={auth:_akApp.auth(),db:_akApp.database()};
     FB.auth.languageCode='uz';
 
     FB.db.ref('en_vocab/adminEmails').on('value',snap=>{
@@ -21341,8 +21345,8 @@ function initFirebase(){
           SHARED_WORDS=arr;
           lsSet(K_SHARED,SHARED_WORDS);
           if((isOverlayOpen() && $('#ak-s-vocab').classList.contains('active')))wpRepaint();
-          else if($('#s-home').classList.contains('active')&&!HOME_SYNC_PENDING)renderHome();
-          else if($('#s-grammar').classList.contains('active')&&!HOME_SYNC_PENDING)renderGrammar();
+          else if(($('#s-home')&&$('#s-home').classList.contains('active'))&&!HOME_SYNC_PENDING)renderHome();
+          else if(($('#s-grammar')&&$('#s-grammar').classList.contains('active'))&&!HOME_SYNC_PENDING)renderGrammar();
         }
       }
       _sharedDone=true;checkSyncDone();
@@ -21365,8 +21369,8 @@ function initFirebase(){
         _authDone=true;checkSyncDone();
         if(wasIn){
           if((isOverlayOpen() && $('#ak-s-vocab').classList.contains('active')))wpRepaint();
-          else if($('#s-home').classList.contains('active')&&!HOME_SYNC_PENDING)renderHome();
-          else if($('#s-grammar').classList.contains('active')&&!HOME_SYNC_PENDING)renderGrammar();
+          else if(($('#s-home')&&$('#s-home').classList.contains('active'))&&!HOME_SYNC_PENDING)renderHome();
+          else if(($('#s-grammar')&&$('#s-grammar').classList.contains('active'))&&!HOME_SYNC_PENDING)renderGrammar();
         }
         if(tgGoogleFlow&&!isTgMiniApp())openTgBrowserPrompt();
         return;
@@ -21377,8 +21381,8 @@ function initFirebase(){
       await syncUserPersonalFromCloud(u.uid);
       _authDone=true;checkSyncDone();
       if((isOverlayOpen() && $('#ak-s-vocab').classList.contains('active')))wpRepaint();
-      else if($('#s-home').classList.contains('active')&&!HOME_SYNC_PENDING)renderHome();
-      else if($('#s-grammar').classList.contains('active')&&!HOME_SYNC_PENDING)renderGrammar();
+      else if(($('#s-home')&&$('#s-home').classList.contains('active'))&&!HOME_SYNC_PENDING)renderHome();
+      else if(($('#s-grammar')&&$('#s-grammar').classList.contains('active'))&&!HOME_SYNC_PENDING)renderGrammar();
     });
   }catch(_){}
 }
@@ -22018,19 +22022,13 @@ function renderVocab(keepSearchFocus=false){
 
   root.innerHTML=`<div class="lcard">
     <button type="button" class="home-back-btn press" data-act="gohome" aria-label="Bosh sahifa" title="Bosh sahifa">${WI.left}</button>
-    <button type="button" class="more-btn press" data-act="moremenu" aria-label="Menyu" title="Menyu">${WI.dots}</button>
-    <div class="top-menu" id="topMenu">
-      <button type="button" class="tm-item ${ME?'on':''}" data-act="gmail">${WI.user} <span>${ME?esc(ME.email.split('@')[0])+(isAdm?` <span class="ico">${WI.star}</span>`:``):'Gmail kirish'}</span></button>
-      <button type="button" class="tm-item ${isAdm?'adm-on':''}" data-act="admin">${WI.gear} <span>Admin panel</span></button>
-      <button type="button" class="tm-item" data-act="savehtml">${WI.save} <span>Faylga saqlash</span></button>
-      <button type="button" class="tm-item" data-act="backup">${WI.upload} <span>Zaxira (JSON)</span></button>
-    </div>
+    
     <h1 class="lvtitle">Mening lug'atim</h1>
     <p class="lvsub">Inglizcha · O'zbekcha${isAdm?' · Admin rejimi (hammada ko\'rinadi)':''}</p>
     ${(()=>{const c=getEnglishXCounts();return `<div class="ak-sec-tabs" role="tablist">
-      <button type="button" class="ak-sec-tab on" data-ak-tab="mine">Mening lug'atim<i>${all.length}</i></button>
-      <button type="button" class="ak-sec-tab" data-ak-tab="darslik">Darslik lug'ati<i>${c.dlCount}</i></button>
-      <button type="button" class="ak-sec-tab" data-ak-tab="essential">Essential<i>${c.esCount}</i></button>
+      <button type="button" class="ak-sec-tab on" data-ak-tab="mine" aria-label="Mening lug'atim" title="Mening lug'atim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><i>${all.length}</i></button>
+      <button type="button" class="ak-sec-tab" data-ak-tab="darslik" aria-label="Darslik lug'ati" title="Darslik lug'ati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><i>${c.dlCount}</i></button>
+      <button type="button" class="ak-sec-tab" data-ak-tab="essential" aria-label="Essential" title="Essential"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><i>${c.esCount}</i></button>
     </div>`;})()}
     <div class="spbox">
       <div class="wdcount-line">${all.length} ta so'z · bugun mashq: ${dueN} ta</div>
@@ -22108,8 +22106,8 @@ function wpRepaint(){
   const r=$('#ak-s-vocab'),y=r.scrollTop;
   renderVocab();
   r.scrollTop=y;
-  if($('#s-home').classList.contains('active'))renderHome();
-  if($('#s-grammar').classList.contains('active'))renderGrammar();
+  if(($('#s-home')&&$('#s-home').classList.contains('active')))renderHome();
+  if(($('#s-grammar')&&$('#s-grammar').classList.contains('active')))renderGrammar();
 }
 function wpDayCheck(){
   if((isOverlayOpen() && $('#ak-s-vocab').classList.contains('active'))&&wpDay!==wpToday()&&!document.querySelector('.wdform,.wdchat'))wpRepaint();
@@ -23096,8 +23094,8 @@ function startRandom8(skipLearn){
     wpHoldTimer=setTimeout(()=>{
       wpLongFired=true;clearWpHold();
       if(navigator.vibrate)try{navigator.vibrate(20)}catch(_){}
-      if(wpOpen(null,{skipLearn:true}))snd.ok();
-    },480);
+      const _pool=getAllWords();const _due=_pool.filter(wpDue);if(wpOpen(_due.length?null:_pool,{skipLearn:true,custom:!_due.length}))snd.ok();
+    },380);
   });
   root.addEventListener('pointerup',clearWpHold);
   root.addEventListener('pointercancel',clearWpHold);
